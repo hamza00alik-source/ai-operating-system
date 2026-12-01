@@ -38,3 +38,31 @@ def test_workflow_handoff_unlocks_next_step_only_after_success(monkeypatch, tmp_
     assert current["steps"][0]["status"] == "completed"
     assert current["steps"][1]["status"] == "queued"
     assert task_is_runnable(second["task_id"]) is True
+
+
+def test_ai_company_pilot_workflow_is_available_and_owner_gated(monkeypatch, tmp_path):
+    monkeypatch.setenv("AI_OS_ENV", "development")
+    monkeypatch.setenv("AI_OS_API_KEY", "workflow-owner-key")
+    monkeypatch.setenv("AI_OS_DATABASE_URL", f"sqlite:///{tmp_path / 'ai-pilot.db'}")
+    monkeypatch.setattr(api, "run_agent_pending_once", lambda: False)
+    with TestClient(api.app) as client:
+        catalog = client.get("/company/workflows")
+        assert catalog.status_code == 200
+        template = next(item for item in catalog.json()["templates"]
+                        if item["id"] == "ai-automation-pilot-validation")
+        assert template["step_count"] == 7
+        assert template["departments"] == [
+            "research", "product", "engineering", "testing",
+            "finance", "marketing", "executive"
+        ]
+
+        created = client.post(
+            "/company/workflows/ai-automation-pilot-validation/start",
+            headers={"X-API-Key": "workflow-owner-key"},
+        )
+        assert created.status_code == 201
+        workflow = created.json()
+        assert len(workflow["steps"]) == 7
+        assert workflow["steps"][0]["status"] == "queued"
+        assert all(step["status"] == "blocked" for step in workflow["steps"][1:])
+        assert "owner" in workflow["next_action"].lower()
