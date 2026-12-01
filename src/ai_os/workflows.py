@@ -5,6 +5,19 @@ from uuid import uuid4
 from ai_os.db import connect, initialize_database
 
 TEMPLATES = {
+    "ai-automation-pilot-validation": {
+        "name": "AI automation pilot — discovery to owner decision",
+        "description": "A supervised, evidence-led workflow for validating one independent AI automation offer before any customer contact, paid usage, or launch.",
+        "steps": [
+            ("research", "Validate the buyer problem and alternatives", "Identify a specific buyer, repetitive workflow, current workaround, frequency, pain, and evidence of willingness to pay. Compare existing software and service alternatives. Use public evidence and label assumptions; do not contact prospects."),
+            ("product", "Define the pilot scope and success measures", "Specify one narrow workflow, target user, inputs and outputs, exclusions, human-review points, acceptance criteria, and measurable baseline/outcome metrics. Do not promise unmeasured savings or full autonomy."),
+            ("engineering", "Design the synthetic-data prototype", "Produce an implementation design using synthetic or public non-sensitive test data only. Define components, integrations, access boundaries, data retention, confidence handling, exception queue, and rollback. Do not connect customer data or paid services."),
+            ("testing", "Create the evaluation and safety plan", "Create representative synthetic test cases, expected outputs, accuracy and exception thresholds, failure scenarios, regression checks, and human-review criteria. Identify privacy, security, and consequential-decision risks."),
+            ("finance", "Estimate delivery economics and price hypotheses", "Estimate model, hosting, integration, human-review, support, and maintenance costs from explicit inputs. Mark unknowns. Propose testable price hypotheses and a zero-spend validation route; do not purchase or commit."),
+            ("marketing", "Prepare the owner-review offer pack", "Draft a one-page pilot offer, buyer-facing explanation, scope, exclusions, proof plan, and draft outreach. Do not send, publish, quote binding prices, or make customer commitments."),
+            ("executive", "Review evidence and decide whether to proceed", "Consolidate findings, unresolved assumptions, safety gates, cost-to-serve, and recommendation. Present a clear go, revise, or stop decision for the owner. No external action is authorized by workflow completion.")
+        ]
+    },
     "digital-product-launch": {
         "name": "Digital product discovery to launch",
         "description": "A gated workflow for researching, specifying, producing, testing and preparing a downloadable digital product.",
