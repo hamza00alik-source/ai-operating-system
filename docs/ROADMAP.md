@@ -2,7 +2,7 @@
 
 A feature is complete only when tested and its operating limits are documented.
 
-## Phase 1 — Core foundation
+## Company direction\n\nThe commercial scope is an independent AI agent company. Sourcing, import/export, cargo, and logistics are explicitly excluded from its initial market and revenue workflows. Legacy physical-agency, physical-brand, and digital-product code paths are retained for compatibility only; they are not the AI company's active business strategy.\n\n## Phase 1 — Core foundation
 - [x] FastAPI application and Python package
 - [x] SQLite persistence for tasks and approvals
 - [x] Human decision endpoints
@@ -21,7 +21,7 @@ A feature is complete only when tested and its operating limits are documented.
 - [ ] Worker lease/claim safety for multiple worker instances
 - [ ] CEO-led agent orchestration beyond discovery
 - [ ] Load specialist instruction files into bounded execution contexts
-- [x] Initial department workflow templates with persisted workflow instances and ordered task dependencies
+- [x] Initial department workflow templates with persisted workflow instances and ordered task dependencies\n- [x] Independent AI automation pilot validation workflow (research → scope → synthetic prototype → evaluation → economics → owner-review offer → executive decision)
 - [x] Owner-triggered workflow creation; first step queued and downstream steps blocked by default
 - [x] Dependency-gated task execution and automatic next-step handoff after successful completion
 - [ ] Workflow-level artifact aggregation, cancellation, parallel branches, and specialist-specific deliverable schemas
