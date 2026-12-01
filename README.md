@@ -178,3 +178,23 @@ The LongCat-Video fork is tracked as an optional upstream video engine, not as O
 ## Optional LongCat GPU worker
 
 OpenCompany's video queue remains operational without a GPU worker. The optional separate LongCat worker uses authenticated claims, per-job leases, heartbeats, bounded retries, cancellation signals, and private MP4 artifact reporting. The first adapter supports single-GPU text-to-video; no hosted GPU is provisioned automatically. See [worker deployment instructions](workers/README_LONGCAT.md) and the [integration design](docs/LONGCAT_VIDEO_INTEGRATION.md). Configure a persistent artifact volume and HTTPS API origin before accepting generated videos.
+
+
+## Independent AI company operating scope
+
+This repository is the technical foundation for a standalone AI agent company. Its initial commercial scope is to research, validate, build, and sell AI-powered business products and workflow automation services. It is not the operating platform for the owner's separate sourcing, import/export, cargo, or logistics business. Do not connect those businesses' customers, suppliers, records, credentials, or revenue reporting here. ETI trading and AAE agent-economy projects are separate as well.
+
+Legacy physical-agency, physical-brand, and digital-products modules in the repository are retained for compatibility and historical development. They are not the approved AI company's initial market or revenue plan. The AI-company strategy and owner authority rules are defined in [the operating model](docs/AI_AGENT_COMPANY_OPERATING_MODEL.md) and [CEO charter](docs/CEO_CHARTER.md).
+
+## AI automation pilot validation workflow
+
+The Owner Console exposes a gated `ai-automation-pilot-validation` workflow. It sequences:
+1. Buyer problem and alternative research.
+2. Narrow pilot scope and measurable success criteria.
+3. Synthetic-data prototype design.
+4. Evaluation, safety, and exception-handling plan.
+5. Cost-to-serve and pricing hypotheses.
+6. Draft offer pack for owner review.
+7. Executive go/revise/stop recommendation.
+
+Only the first step is queued when a workflow is created; later steps remain blocked until the prior step is completed. Execution is owner-triggered. The workflow does not authorize prospect contact, customer-data connections, paid usage, publishing, contracts, or spending. It is a workflow template, not evidence of a deployed product or a live autonomous company.
