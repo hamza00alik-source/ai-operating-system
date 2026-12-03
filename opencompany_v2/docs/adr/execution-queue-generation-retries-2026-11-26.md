@@ -1,6 +1,6 @@
 # ADR: Execution Queue Re-enqueue Semantics
 
-**Status:** Proposed  
+**Status:** Backend implemented; owner-facing retry controls remain gated  
 **Date:** 2026-11-26  
 **Scope:** `opencompany_v2` durable execution queue
 
@@ -38,6 +38,14 @@ The preferred design is an execution-generation model:
 - No change to finance evidence or revenue-recognition semantics.
 - No merge, deployment, or live operation change in this ADR.
 
+## Implementation record
+
+- The queue now stores a sequential `generation` for each task and enforces `UNIQUE(task_id, generation)`.
+- Existing SQLite databases are migrated transactionally; legacy job IDs, results, states, attempts, and timestamps are retained as generation 1.
+- `enqueue(..., generation=N)` remains idempotent within a generation, rejects skipped generations, and refuses to create a new generation while any earlier generation is queued or leased.
+- `TaskService.enqueue_assigned(..., generation=N)` exposes explicit dispatch and records the selected generation in the task event ledger.
+- Queue history returns all generations oldest-first.
+
 ## Rollout
 
-Implement the migration and queue API behind tests first. Keep explicit generation retry unavailable to production callers until migration tests, queue tests, task-service reconciliation tests, and CI are green.
+The backend API is implemented behind regression tests. Owner-facing retry controls remain unavailable until the dashboard/API workflow exposes the explicit retry action and the full CI suite is green. This does not authorize automatic retries of terminal tasks, external sending, publishing, payments, or spending.
