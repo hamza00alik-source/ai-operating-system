@@ -18,6 +18,57 @@ class ExecutionQueueTests(unittest.TestCase):
         self.assertEqual(a, b)
         self.assertEqual(len(self.queue.list()), 1)
 
+    def test_enqueue_creates_sequential_generations_without_losing_history(self):
+        first = self.queue.enqueue("rerun-task", {"run": 1})
+        claimed = self.queue.claim("worker-a")
+        self.assertEqual(claimed["id"], first)
+        self.assertTrue(self.queue.complete(first, "worker-a", {"run": 1}, claimed["attempts"]))
+
+        second = self.queue.enqueue("rerun-task", {"run": 2}, generation=2)
+        self.assertNotEqual(first, second)
+        self.assertEqual(self.queue.enqueue("rerun-task", {"ignored": True}), first)
+        history = self.queue.list_by_task("rerun-task")
+        self.assertEqual([item["generation"] for item in history], [1, 2])
+        self.assertEqual([item["id"] for item in history], [first, second])
+        self.assertEqual(self.queue.get(first)["result"], '{"run": 1}')
+
+    def test_enqueue_rejects_skipped_or_active_generations(self):
+        self.queue.enqueue("active-generation-task", {})
+        with self.assertRaisesRegex(ValueError, "active execution generation"):
+            self.queue.enqueue("active-generation-task", {}, generation=2)
+        with self.assertRaisesRegex(ValueError, "next execution generation must be 1"):
+            self.queue.enqueue("new-task-generation", {}, generation=2)
+
+    def test_legacy_queue_migration_preserves_existing_jobs(self):
+        legacy_db = sqlite3.connect(":memory:", check_same_thread=False)
+        legacy_db.row_factory = sqlite3.Row
+        legacy_db.execute("""
+            CREATE TABLE execution_jobs(
+              id TEXT PRIMARY KEY, task_id TEXT NOT NULL, payload TEXT NOT NULL,
+              state TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0,
+              max_attempts INTEGER NOT NULL, available_at TEXT NOT NULL,
+              lease_owner TEXT, lease_until TEXT, result TEXT, last_error TEXT,
+              created_at TEXT NOT NULL, updated_at TEXT NOT NULL, UNIQUE(task_id)
+            )
+        """)
+        legacy_db.execute("""
+            INSERT INTO execution_jobs
+            (id,task_id,payload,state,attempts,max_attempts,available_at,created_at,updated_at)
+            VALUES('legacy-job','legacy-task','{}','completed',1,3,'2026-01-01T00:00:00+00:00',
+                   '2026-01-01T00:00:00+00:00','2026-01-01T00:00:00+00:00')
+        """)
+        legacy_db.commit()
+
+        migrated = ExecutionQueue(legacy_db)
+        old = migrated.get("legacy-job")
+        self.assertEqual(old["task_id"], "legacy-task")
+        self.assertEqual(old["generation"], 1)
+        self.assertEqual(old["state"], "completed")
+        new_job = migrated.enqueue("legacy-task", {"rerun": True}, generation=2)
+        self.assertNotEqual(new_job, "legacy-job")
+        self.assertEqual([row["generation"] for row in migrated.list_by_task("legacy-task")], [1, 2])
+        legacy_db.close()
+
     def test_list_by_task_returns_task_execution_history(self):
         first = self.queue.enqueue("history-task", {"version": 1})
         second_task = self.queue.enqueue("other-task", {})
