@@ -47,8 +47,8 @@ class TaskService:
   return task
 
 
- def enqueue_assigned(self,task_id,queue,payload=None,max_attempts=3,actor="ceo"):
-  """Queue only a READY task with a persisted agent and skill assignment."""
+ def enqueue_assigned(self,task_id,queue,payload=None,max_attempts=3,actor="ceo",generation=1):
+  """Queue a READY task; generation > 1 is an explicit, audited re-run."""
   task=next((x for x in self.store.list_tasks() if x["id"]==str(task_id)),None)
   if task is None:raise KeyError("task not found")
   if task["status"]!=TaskStatus.READY.value:raise ValueError("task must be READY before enqueue")
@@ -65,8 +65,8 @@ class TaskService:
   if any(key in job_payload and job_payload[key]!=value for key,value in reserved.items()):
    raise ValueError("payload cannot override assignment metadata")
   job_payload.update(reserved)
-  job_id=queue.enqueue(str(task_id),job_payload,max_attempts=max_attempts)
-  self.store.append_event(CompanyEvent("task_enqueued",actor,"task",str(task_id),{"job_id":job_id,"agent_id":agent_id,"skill_key":skill_key,"skill_version":skill_version}))
+  job_id=queue.enqueue(str(task_id),job_payload,max_attempts=max_attempts,generation=generation)
+  self.store.append_event(CompanyEvent("task_enqueued",actor,"task",str(task_id),{"job_id":job_id,"generation":generation,"agent_id":agent_id,"skill_key":skill_key,"skill_version":skill_version}))
   return job_id
 
 
