@@ -25,38 +25,117 @@ class ExecutionQueue:
         self.db = db
         self.lock = lock or RLock()
         with self.lock:
-            self.db.executescript("""
-            CREATE TABLE IF NOT EXISTS execution_jobs(
-              id TEXT PRIMARY KEY, task_id TEXT NOT NULL, payload TEXT NOT NULL,
-              state TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0,
-              max_attempts INTEGER NOT NULL, available_at TEXT NOT NULL,
-              lease_owner TEXT, lease_until TEXT, result TEXT, last_error TEXT,
-              created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
-              UNIQUE(task_id)
-            );
+            exists = self.db.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='execution_jobs'"
+            ).fetchone()
+            if not exists:
+                self.db.execute("""
+                CREATE TABLE execution_jobs(
+                  id TEXT PRIMARY KEY, task_id TEXT NOT NULL, generation INTEGER NOT NULL DEFAULT 1,
+                  payload TEXT NOT NULL, state TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0,
+                  max_attempts INTEGER NOT NULL, available_at TEXT NOT NULL,
+                  lease_owner TEXT, lease_until TEXT, result TEXT, last_error TEXT,
+                  created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+                  UNIQUE(task_id, generation)
+                )
+                """)
+            else:
+                columns = {row["name"] for row in self.db.execute("PRAGMA table_info(execution_jobs)")}
+                unique_task_only = False
+                for index in self.db.execute("PRAGMA index_list(execution_jobs)"):
+                    if index["unique"]:
+                        index_name = index["name"].replace('"', '""')
+                        indexed = [row["name"] for row in self.db.execute(
+                            f'PRAGMA index_info("{index_name}")'
+                        )]
+                        if indexed == ["task_id"]:
+                            unique_task_only = True
+                            break
+                if "generation" not in columns or unique_task_only:
+                    self.db.execute("BEGIN IMMEDIATE")
+                    try:
+                        generation_expr = "generation" if "generation" in columns else "1"
+                        self.db.execute("""
+                        CREATE TABLE execution_jobs_new(
+                          id TEXT PRIMARY KEY, task_id TEXT NOT NULL, generation INTEGER NOT NULL DEFAULT 1,
+                          payload TEXT NOT NULL, state TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0,
+                          max_attempts INTEGER NOT NULL, available_at TEXT NOT NULL,
+                          lease_owner TEXT, lease_until TEXT, result TEXT, last_error TEXT,
+                          created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+                          UNIQUE(task_id, generation)
+                        )
+                        """)
+                        self.db.execute(f"""
+                        INSERT INTO execution_jobs_new(
+                          id,task_id,generation,payload,state,attempts,max_attempts,available_at,
+                          lease_owner,lease_until,result,last_error,created_at,updated_at
+                        )
+                        SELECT id,task_id,{generation_expr},payload,state,attempts,max_attempts,available_at,
+                          lease_owner,lease_until,result,last_error,created_at,updated_at
+                        FROM execution_jobs
+                        """)
+                        self.db.execute("DROP TABLE execution_jobs")
+                        self.db.execute("ALTER TABLE execution_jobs_new RENAME TO execution_jobs")
+                        self.db.commit()
+                    except Exception:
+                        self.db.rollback()
+                        raise
+            self.db.execute("""
             CREATE INDEX IF NOT EXISTS idx_execution_jobs_ready
-              ON execution_jobs(state, available_at, created_at);
+              ON execution_jobs(state, available_at, created_at)
             """)
             self.db.commit()
 
-    def enqueue(self, task_id: str, payload: dict, max_attempts: int = 3) -> str:
-        if not task_id or max_attempts < 1:
+    def enqueue(self, task_id: str, payload: dict, max_attempts: int = 3,
+                generation: int = 1) -> str:
+        """Idempotently enqueue one task generation without overwriting history.
+
+        A caller must explicitly request generation N+1 to create a deliberate
+        rerun. Generations must be sequential, and an earlier queued or leased
+        generation blocks creation of a newer one.
+        """
+        if (not task_id or not isinstance(max_attempts, int) or isinstance(max_attempts, bool)
+                or max_attempts < 1):
             raise ValueError("task_id and positive max_attempts are required")
+        if not isinstance(generation, int) or isinstance(generation, bool) or generation < 1:
+            raise ValueError("generation must be a positive integer")
         now = _stamp(_now())
         with self.lock:
-            existing = self.db.execute(
-                "SELECT id FROM execution_jobs WHERE task_id=?", (str(task_id),)
-            ).fetchone()
-            if existing:
-                return existing["id"] if isinstance(existing, sqlite3.Row) else existing[0]
-            job_id = str(uuid4())
-            self.db.execute("""INSERT INTO execution_jobs
-                (id,task_id,payload,state,max_attempts,available_at,created_at,updated_at)
-                VALUES(?,?,?,'queued',?,?,?,?)""",
-                (job_id, str(task_id), json.dumps(payload, sort_keys=True),
-                 max_attempts, now, now, now))
-            self.db.commit()
-            return job_id
+            self.db.execute("BEGIN IMMEDIATE")
+            try:
+                existing = self.db.execute(
+                    "SELECT id FROM execution_jobs WHERE task_id=? AND generation=?",
+                    (str(task_id), generation),
+                ).fetchone()
+                if existing:
+                    self.db.commit()
+                    return existing["id"] if isinstance(existing, sqlite3.Row) else existing[0]
+                prior = self.db.execute(
+                    "SELECT MAX(generation) AS latest FROM execution_jobs WHERE task_id=?",
+                    (str(task_id),),
+                ).fetchone()
+                latest = prior["latest"] if isinstance(prior, sqlite3.Row) else prior[0]
+                expected = 1 if latest is None else int(latest) + 1
+                if generation != expected:
+                    raise ValueError(f"next execution generation must be {expected}")
+                active = self.db.execute(
+                    "SELECT 1 FROM execution_jobs WHERE task_id=? AND state IN ('queued','leased') LIMIT 1",
+                    (str(task_id),),
+                ).fetchone()
+                if active:
+                    raise ValueError("task already has an active execution generation")
+                job_id = str(uuid4())
+                self.db.execute("""INSERT INTO execution_jobs
+                    (id,task_id,generation,payload,state,max_attempts,available_at,created_at,updated_at)
+                    VALUES(?,?,?,?,'queued',?,?,?,?)""",
+                    (job_id, str(task_id), generation, json.dumps(payload, sort_keys=True),
+                     max_attempts, now, now, now))
+                self.db.commit()
+                return job_id
+            except Exception:
+                if self.db.in_transaction:
+                    self.db.rollback()
+                raise
 
     def claim(self, worker_id: str, lease_seconds: int = 60, agent_id: str | None = None):
         if not worker_id or lease_seconds < 1:
