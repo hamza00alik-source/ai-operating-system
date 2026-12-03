@@ -40,12 +40,12 @@ class ExecutionQueue:
                 )
                 """)
             else:
-                columns = {row["name"] for row in self.db.execute("PRAGMA table_info(execution_jobs)")}
+                columns = {row[1] for row in self.db.execute("PRAGMA table_info(execution_jobs)")}
                 unique_task_only = False
                 for index in self.db.execute("PRAGMA index_list(execution_jobs)"):
-                    if index["unique"]:
-                        index_name = index["name"].replace('"', '""')
-                        indexed = [row["name"] for row in self.db.execute(
+                    if index[2]:
+                        index_name = index[1].replace('"', '""')
+                        indexed = [row[2] for row in self.db.execute(
                             f'PRAGMA index_info("{index_name}")'
                         )]
                         if indexed == ["task_id"]:
