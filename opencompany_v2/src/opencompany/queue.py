@@ -232,7 +232,7 @@ class ExecutionQueue:
             raise ValueError("task_id is required")
         with self.lock:
             rows = self.db.execute(
-                "SELECT * FROM execution_jobs WHERE task_id=? ORDER BY created_at,id",
+                "SELECT * FROM execution_jobs WHERE task_id=? ORDER BY generation,id",
                 (str(task_id),),
             )
             return [dict(row) for row in rows]
