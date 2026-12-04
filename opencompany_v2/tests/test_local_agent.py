@@ -74,5 +74,22 @@ class LocalModelAgentTests(unittest.TestCase):
         self.assertFalse(result.output["external_actions_performed"])
 
 
+
+    def test_uses_only_explicitly_approved_runtime_memory(self):
+        runtime = Mock()
+        runtime.generate.return_value = LocalGeneration("draft", "/m.gguf", 0.1)
+        profile = AgentProfile("analyst", "Analyze", ("local_inference",))
+        agent = LocalModelAgent(profile, runtime)
+        agent.execute(
+            task_id="t", title="Analysis", description="Review.",
+            approved_memory_context=[
+                {"topic": "approved", "content": "Verified fact", "approval": "approved"},
+                {"topic": "proposed", "content": "Unreviewed claim", "approval": "proposed"},
+            ],
+        )
+        prompt = runtime.generate.call_args.args[0]
+        self.assertIn("Verified fact", prompt)
+        self.assertNotIn("Unreviewed claim", prompt)
+
 if __name__ == "__main__":
     unittest.main()
