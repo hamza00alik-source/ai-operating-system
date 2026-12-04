@@ -66,3 +66,38 @@ class LocalModelAgent:
             "external_actions_performed": False,
             "review_required": True,
         }
+
+
+def register_local_model_skill(registry, agent: LocalModelAgent, *,
+                               skill_key: str = "local_model_draft"):
+    """Register local inference as a capability-scoped, draft-only skill.
+
+    The agent profile must explicitly include the local_inference capability.
+    This skill only creates an internal draft and cannot publish, contact
+    customers, spend money, or make commitments.
+    """
+    from opencompany.permissions import Action
+    from opencompany.skills import Skill
+
+    skill = Skill(
+        key=skill_key,
+        purpose="Generate an owner-reviewable work draft with a local model",
+        procedure="Use the configured local model to prepare a draft; do not perform external actions.",
+        allowed_actions=(Action.CREATE_DRAFT.value,),
+        approval_actions=(),
+        required_capabilities=("local_inference",),
+    ).validate()
+
+    def handle(payload):
+        if not isinstance(payload, dict):
+            raise TypeError("Local model skill payload must be a dictionary")
+        return agent.execute(
+            task_id=payload.get("task_id"),
+            title=payload.get("title"),
+            description=payload.get("description"),
+            memory_query=payload.get("memory_query", ""),
+            max_tokens=payload.get("max_tokens", 384),
+        )
+
+    registry.register(skill, handle)
+    return skill
