@@ -5,6 +5,7 @@ inference fallback. Model weights and the inference executable must exist locall
 """
 from __future__ import annotations
 
+import hashlib
 import shutil
 import subprocess
 import time
@@ -33,6 +34,7 @@ class LocalModelRuntime:
         executable: str = "llama-cli",
         context_tokens: int = 2048,
         timeout_seconds: int = 180,
+        expected_sha256: str | None = None,
     ) -> None:
         self.model_path = Path(model_path).expanduser()
         self.executable = executable
@@ -44,8 +46,25 @@ class LocalModelRuntime:
             raise ValueError("timeout_seconds must be an integer")
         if not 1 <= timeout_seconds <= 3600:
             raise ValueError("timeout_seconds must be between 1 and 3600")
+        if expected_sha256 is not None and (
+            not isinstance(expected_sha256, str)
+            or len(expected_sha256) != 64
+            or any(char not in "0123456789abcdefABCDEF" for char in expected_sha256)
+        ):
+            raise ValueError("expected_sha256 must be a 64-character hexadecimal digest")
         self.context_tokens = context_tokens
         self.timeout_seconds = timeout_seconds
+        self.expected_sha256 = expected_sha256.lower() if expected_sha256 else None
+
+    def _verify_model_hash(self) -> None:
+        if self.expected_sha256 is None:
+            return
+        digest = hashlib.sha256()
+        with self.model_path.open("rb") as stream:
+            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                digest.update(chunk)
+        if digest.hexdigest() != self.expected_sha256:
+            raise LocalModelError("Local model SHA-256 does not match the approved model record")
 
     def readiness(self) -> dict[str, object]:
         """Report local prerequisites without network access."""
@@ -57,6 +76,7 @@ class LocalModelRuntime:
             "model_path": str(self.model_path),
             "inference_mode": "local-process",
             "network_required_for_inference": False,
+            "integrity_check_configured": self.expected_sha256 is not None,
         }
 
     def generate(self, prompt: str, *, max_tokens: int = 256) -> LocalGeneration:
@@ -70,6 +90,7 @@ class LocalModelRuntime:
             raise ValueError("max_tokens must be between 1 and 4096")
         if not self.model_path.is_file():
             raise LocalModelError(f"Local model file not found: {self.model_path}")
+        self._verify_model_hash()
         executable = shutil.which(self.executable)
         if not executable:
             raise LocalModelError(
