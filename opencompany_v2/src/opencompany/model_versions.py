@@ -166,25 +166,30 @@ class ModelVersionRegistry:
         self.db.commit()
         return self.get(version_id)
 
+    @staticmethod
+    def _as_dict(cursor, row) -> dict | None:
+        if row is None:
+            return None
+        if isinstance(row, sqlite3.Row):
+            return dict(row)
+        return {column[0]: value for column, value in zip(cursor.description, row)}
+
     def get(self, version_id: str) -> dict | None:
-        self.db.row_factory = sqlite3.Row
-        row = self.db.execute(
+        cursor = self.db.execute(
             "SELECT * FROM model_versions WHERE version_id=?", (version_id,)
-        ).fetchone()
-        return dict(row) if row else None
+        )
+        return self._as_dict(cursor, cursor.fetchone())
 
     def active(self) -> dict | None:
-        self.db.row_factory = sqlite3.Row
-        row = self.db.execute("""
+        cursor = self.db.execute("""
             SELECT v.* FROM model_versions v
             JOIN model_active_state a ON a.version_id=v.version_id
             WHERE a.singleton=1 AND v.status='active'
-        """).fetchone()
-        return dict(row) if row else None
+        """)
+        return self._as_dict(cursor, cursor.fetchone())
 
     def list_versions(self) -> list[dict]:
-        self.db.row_factory = sqlite3.Row
-        rows = self.db.execute(
+        cursor = self.db.execute(
             "SELECT * FROM model_versions ORDER BY created_at,version_id"
-        ).fetchall()
-        return [dict(row) for row in rows]
+        )
+        return [self._as_dict(cursor, row) for row in cursor.fetchall()]
