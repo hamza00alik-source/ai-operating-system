@@ -1,0 +1,33 @@
+name: OpenCompany clean rebuild tests
+
+on:
+  push:
+    branches: [main, local-model-first-company]
+    paths:
+      - "opencompany_v2/**"
+      - ".github/workflows/opencompany-v2-tests.yml"
+  pull_request:
+    paths:
+      - "opencompany_v2/**"
+      - ".github/workflows/opencompany-v2-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  clean-rebuild-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install clean rebuild and tests
+        working-directory: opencompany_v2
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+      - name: Run clean rebuild test suite
+        working-directory: opencompany_v2
+        run: pytest -q

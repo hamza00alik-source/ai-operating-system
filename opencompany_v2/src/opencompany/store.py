@@ -140,7 +140,11 @@ class Store:
                 (agent_id, skill.key, payload),
             )
             self.db.commit()
-        return json.loads(payload)
+            stored = self.db.execute(
+                "SELECT payload FROM agent_skill_assignments WHERE agent_id=? AND skill_key=?",
+                (agent_id, skill.key),
+            ).fetchone()
+        return json.loads(stored["payload"])
 
     def list_skill_assignments(self, agent_id: str):
         with self.lock:

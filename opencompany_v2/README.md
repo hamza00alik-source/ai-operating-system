@@ -1,15 +1,16 @@
 # OpenCompany — Clean Rebuild
 
-This directory contains a ground-up implementation of OpenCompany. It is original project code and architecture. It does not import, copy, or depend on another AI-company repository.
+This directory contains a first-party implementation of OpenCompany. It does not import, copy, or depend on another AI-company repository.
 
 ## Principles
 - Owner-owned architecture and source.
+- Local-model-first: no hosted LLM inference APIs or remote inference fallback.
 - Free-first operation; no paid resources by default.
 - Evidence before opportunity claims.
 - Autonomous execution only within explicit capability boundaries.
 - Owner approval for publishing, spending, customer commitments, refunds, production changes, and sensitive operations.
 - Research and task completion never count as revenue.
-- Secrets stay outside the repository.
+- Secrets and model weights stay outside the repository.
 
 ## Implemented foundation
 - Domain entities, task lifecycle validation, and task service.
@@ -20,13 +21,30 @@ This directory contains a ground-up implementation of OpenCompany. It is origina
 - Product draft/review workflow and channel-readiness checks.
 - Durable SQLite execution queue with idempotent enqueue, worker leases, heartbeat, retries, and dead-letter state.
 - Bounded worker dispatch through explicitly registered handlers.
-- Read-only skill catalog and capability-based discovery against agent profile capabilities; discovery does not assign skills or grant execution permission.
-- Persisted agent-to-skill assignments with capability and prohibited-action validation.
+- Read-only skill catalog and capability-based discovery.
+- Local GGUF inference adapter that invokes a local llama.cpp executable directly; no HTTP inference server or external LLM API is required.
+- Experimental from-scratch character Transformer training script using a local corpus only.
+- Offline local-model regression evaluation and SQLite model-version registry with owner-gated promotion and rollback.
 
-## Execution semantics
-The queue provides at-least-once delivery, not exactly-once side effects. A process can crash after a handler performs work but before the job is acknowledged. Therefore handlers must be idempotent and external side effects must still pass the relevant owner-approval policy. Leases are not a substitute for approval or security controls.
+## Local model setup
 
-## Run
+See [docs/LOCAL_MODEL_FIRST_BUILD.md](docs/LOCAL_MODEL_FIRST_BUILD.md) and [models/README.md](models/README.md).
+
+The initial model candidate is SmolLM2-360M-Instruct-GGUF (Apache-2.0 model card, approximately 386 MB Q8_0). Build llama.cpp from its MIT-licensed source and store the model file outside Git history. The first model is a bootstrap for local runtime integration, not the final company intelligence.
+
+## Train an original experimental model
+
+Requires the optional PyTorch extra:
+
+```bash
+pip install -e ".[training]"
+python training/train_char_transformer.py --data /path/to/approved-corpus.txt --steps 1000
+```
+
+This creates a small random-initialized causal Transformer checkpoint. It demonstrates first-party training, but is not yet a production-quality general-purpose assistant.
+
+## Run and test
+
 Requires Python 3.11+.
 
 ```bash
@@ -38,4 +56,15 @@ python -m opencompany
 python -m unittest discover -s tests -v
 ```
 
-The runtime currently uses only Python's standard library. Skill discovery is an in-process registry capability; the clean-room package supports persisted skill assignments, but those assignments and its worker runtime are not yet exposed through or integrated into the primary `opencompany_app` owner dashboard/API. Worker execution remains limited to explicitly configured routes, and owner approval is independently resolved server-side for sensitive actions. This clean-room package is not proof of a running or deployed autonomous workforce.
+## Execution semantics
+
+The queue provides at-least-once delivery, not exactly-once side effects. Handlers must be idempotent and external side effects must pass the owner-approval policy. Local inference does not grant permission to publish, contact customers, spend money, or make commitments.
+
+## Roadmap
+
+1. Local model loading and model provenance.
+2. Local CEO/specialist orchestration through the local runtime.
+3. Durable business memory and learning from reviewed outcomes.
+4. Revenue workflows with evidence-backed accounting and approval gates.
+5. Controlled self-improvement with fixed evaluation suites, versioning and rollback.
+6. Platform packaging for Windows and Android/Termux.

@@ -1,0 +1,48 @@
+{
+  "catalog_version": 1,
+  "inference_policy": {
+    "mode": "local_only",
+    "remote_inference": false,
+    "api_keys_required": false,
+    "automatic_remote_fallback": false
+  },
+  "models": [
+    {
+      "id": "smollm2-360m-instruct-q8_0",
+      "display_name": "SmolLM2 360M Instruct Q8_0",
+      "publisher": "HuggingFaceTB",
+      "upstream_model": "HuggingFaceTB/SmolLM2-360M-Instruct-GGUF",
+      "upstream_url": "https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct-GGUF",
+      "declared_license": "Apache-2.0",
+      "artifact_filename": "smollm2-360m-instruct-q8_0.gguf",
+      "approximate_size_mb": 386,
+      "format": "GGUF",
+      "runtime": "llama.cpp",
+      "runtime_source": "https://github.com/ggml-org/llama.cpp",
+      "runtime_license": "MIT",
+      "status": "candidate_not_downloaded_or_verified",
+      "commercial_use": "Check exact model card, upstream notices, and dataset terms before distribution."
+    },
+    {
+      "id": "qwen3-0_6b",
+      "display_name": "Qwen3 0.6B",
+      "publisher": "Qwen",
+      "upstream_url": "https://github.com/QwenLM",
+      "declared_license": "Apache-2.0 for the Qwen3 model family; verify exact checkpoint",
+      "format": "Safetensors or a verified GGUF conversion",
+      "status": "research_candidate_not_approved",
+      "commercial_use": "Verify exact checkpoint and conversion provenance before use."
+    },
+    {
+      "id": "olmo-1b",
+      "display_name": "OLMo 1B",
+      "publisher": "Allen Institute for AI",
+      "upstream_model": "allenai/OLMo-1B",
+      "upstream_url": "https://github.com/allenai/OLMo",
+      "declared_license": "Apache-2.0",
+      "format": "Safetensors / PyTorch",
+      "status": "training_and_architecture_research_reference",
+      "commercial_use": "Review model card, dataset documentation, and exact checkpoint."
+    }
+  ]
+}

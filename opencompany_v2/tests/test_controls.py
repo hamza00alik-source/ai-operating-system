@@ -156,7 +156,7 @@ def test_assigned_task_dispatch_is_agent_scoped_and_audited(tmp_path):
  claimed=queue.claim("worker-a",agent_id="agent-a")
  assert claimed["id"]==job_id
  assert claimed["lease_owner"]=="worker-a"
- assert queue.complete(job_id,"worker-a",{"summary":"Evidence collected"})
+ assert queue.complete(job_id,"worker-a",{"summary":"Evidence collected"},claimed["attempts"])
  assert queue.get(job_id)["state"]=="completed"
  assert store.verify_event_chain()
  store.close()
