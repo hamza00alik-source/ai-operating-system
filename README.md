@@ -2,6 +2,18 @@
 
 A modular, human-supervised foundation for running an AI-powered company.
 
+## Active build direction: local-model-first OpenCompany
+
+The active clean rebuild is in [opencompany_v2/](opencompany_v2/). It is the implementation path for the current owner requirement: **no hosted AI inference APIs, no API keys for model inference, no remote model fallback**. Agent reasoning must run against model weights and an inference executable stored locally.
+
+- Start with [the local model build guide](opencompany_v2/docs/LOCAL_MODEL_FIRST_BUILD.md).
+- Review the [local model catalogue](opencompany_v2/models/catalog.json).
+- Read the [clean rebuild README](opencompany_v2/README.md).
+
+The legacy root-level provider gateways and older worker integrations are retained for historical compatibility and must not be used for the local-only build. Do not configure Gemini, OpenRouter, UnoRouter, Groq, Mistral, Cloudflare, or other hosted inference providers for this project.
+
+A modular, human-supervised foundation for running an AI-powered company.
+
 > Early development: this is a supervised operating-system foundation, not a fully autonomous company. The GitHub discovery worker is implemented as an initial capability; general-purpose AI agent execution, ecommerce, and social integrations are not yet production-connected.
 
 ## Principles
