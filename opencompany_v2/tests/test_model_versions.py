@@ -67,6 +67,14 @@ class ModelVersionRegistryTests(unittest.TestCase):
         with self.assertRaises(ModelVersionError):
             self.registry.promote("bad", owner_approved=True)
 
+    def test_artifact_tampering_blocks_promotion(self):
+        path = self.artifact("tamper.gguf", b"original")
+        self.registry.register_candidate("tamper", path)
+        self.registry.record_evaluation("tamper", 0.9, critical_passed=True)
+        path.write_bytes(b"modified")
+        with self.assertRaisesRegex(ModelVersionError, "changed since registration"):
+            self.registry.promote("tamper", owner_approved=True)
+
 
 if __name__ == "__main__":
     unittest.main()
