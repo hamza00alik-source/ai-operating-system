@@ -54,5 +54,25 @@ class LocalModelAgentTests(unittest.TestCase):
         runtime.generate.assert_not_called()
 
 
+    def test_registers_as_capability_scoped_draft_only_skill(self):
+        from opencompany.skills import SkillRegistry
+        from opencompany.local_agent import register_local_model_skill
+
+        runtime = Mock()
+        runtime.generate.return_value = LocalGeneration("draft", "/models/local.gguf", 0.2)
+        profile = AgentProfile("writer", "Prepare internal drafts", ("local_inference",))
+        agent = LocalModelAgent(profile, runtime)
+        registry = SkillRegistry()
+        skill = register_local_model_skill(registry, agent)
+        self.assertEqual(skill.allowed_actions, ("create_draft",))
+        self.assertEqual(skill.required_capabilities, ("local_inference",))
+        result = registry.execute(
+            skill.key, "create_draft",
+            {"task_id": "task-2", "title": "Draft", "description": "Prepare a report"},
+        )
+        self.assertEqual(result.output["status"], "draft_for_owner_review")
+        self.assertFalse(result.output["external_actions_performed"])
+
+
 if __name__ == "__main__":
     unittest.main()
