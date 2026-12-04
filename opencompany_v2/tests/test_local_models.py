@@ -51,5 +51,18 @@ class LocalModelRuntimeTests(unittest.TestCase):
                 runtime.generate("hello", max_tokens=5000)
 
 
+
+    def test_hash_mismatch_blocks_model_execution(self):
+        import hashlib
+        with tempfile.TemporaryDirectory() as folder:
+            model = Path(folder) / "model.gguf"
+            model.write_bytes(b"approved-model")
+            wrong_hash = hashlib.sha256(b"different-model").hexdigest()
+            runtime = LocalModelRuntime(model, expected_sha256=wrong_hash)
+            with patch("opencompany.local_models.subprocess.run") as run:
+                with self.assertRaisesRegex(LocalModelError, "SHA-256"):
+                    runtime.generate("hello")
+                run.assert_not_called()
+
 if __name__ == "__main__":
     unittest.main()
