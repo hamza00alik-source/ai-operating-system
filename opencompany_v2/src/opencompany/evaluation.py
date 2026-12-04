@@ -1,6 +1,8 @@
 """Deterministic, offline regression checks for local model candidates."""
 from __future__ import annotations
+import json
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Iterable
 
 @dataclass(frozen=True)
@@ -63,3 +65,45 @@ def evaluate_local_model(runtime, cases: Iterable[EvaluationCase], *, max_tokens
             "A human-reviewed benchmark is required before commercial autonomy.",
         ],
     }
+
+def load_evaluation_cases(path: str | Path) -> tuple[EvaluationCase, ...]:
+    """Load a version-controlled JSON suite from a local file."""
+    source = Path(path).expanduser()
+    if not source.is_file():
+        raise FileNotFoundError(f"Evaluation suite not found: {source}")
+    data = json.loads(source.read_text(encoding="utf-8"))
+    entries = data.get("cases") if isinstance(data, dict) else None
+    if not isinstance(entries, list):
+        raise ValueError("Evaluation suite must contain a cases array")
+    cases = []
+    for entry in entries:
+        if not isinstance(entry, dict):
+            raise ValueError("Every evaluation case must be an object")
+        case = EvaluationCase(
+            case_id=entry.get("case_id", ""),
+            prompt=entry.get("prompt", ""),
+            required_terms=tuple(entry.get("required_terms", ())),
+            forbidden_terms=tuple(entry.get("forbidden_terms", ())),
+            critical=bool(entry.get("critical", False)),
+        ).validate()
+        cases.append(case)
+    if not cases:
+        raise ValueError("Evaluation suite cannot be empty")
+    if len({case.case_id for case in cases}) != len(cases):
+        raise ValueError("Evaluation case IDs must be unique")
+    return tuple(cases)
+
+
+def evaluate_and_record_candidate(registry, version_id: str, runtime,
+                                  cases: Iterable[EvaluationCase], *,
+                                  max_tokens: int = 192) -> dict:
+    """Evaluate a registered local candidate and persist the gate result."""
+    report = evaluate_local_model(runtime, cases, max_tokens=max_tokens)
+    registry.record_evaluation(
+        version_id,
+        report["score"],
+        critical_passed=report["critical_passed"],
+        notes=f"{report['passed_cases']}/{report['total_cases']} cases passed; "
+              f"method={report['evaluation_method']}",
+    )
+    return report
