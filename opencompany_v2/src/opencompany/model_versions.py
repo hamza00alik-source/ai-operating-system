@@ -118,6 +118,9 @@ class ModelVersionRegistry:
             raise ModelVersionError("Model version not found")
         if candidate["status"] != "evaluated":
             raise ModelVersionError("Candidate must pass through evaluation before promotion")
+        artifact = Path(candidate["artifact_path"])
+        if not artifact.is_file() or _sha256(artifact) != candidate["artifact_sha256"]:
+            raise ModelVersionError("Candidate artifact is missing or changed since registration")
         if not candidate["critical_passed"]:
             raise ModelVersionError("Candidate failed critical evaluation gates")
         if not owner_approved:
@@ -150,6 +153,9 @@ class ModelVersionRegistry:
         target = self.get(version_id)
         if target is None or target["status"] != "superseded":
             raise ModelVersionError("Rollback target must be a superseded model version")
+        artifact = Path(target["artifact_path"])
+        if not artifact.is_file() or _sha256(artifact) != target["artifact_sha256"]:
+            raise ModelVersionError("Rollback artifact is missing or changed since registration")
         if not target["critical_passed"]:
             raise ModelVersionError("Rollback target has not passed critical evaluation gates")
         self.db.execute(
