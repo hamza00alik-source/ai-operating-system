@@ -85,6 +85,18 @@ python training/train_char_transformer.py --data /path/to/approved-corpus.txt --
 
 This is a proof that OpenCompany can own a training loop and produce its own checkpoint. A character-level prototype is not a competitive business assistant. The next stages are a subword tokenizer, data provenance/rights checks, reproducible train/validation/test splits, better architectures, instruction tuning, benchmark gates, and a compatible inference/export path.
 
+
+## Controlled self-improvement and model versioning
+
+OpenCompany now includes a local SQLite model-version registry and an offline evaluation harness:
+
+- `opencompany.model_versions.ModelVersionRegistry` records local artifact paths, SHA-256 hashes, parent versions, evaluation outcomes, and active/superseded state.
+- `opencompany.evaluation.evaluate_local_model` runs fixed prompts through a local runtime and checks required/forbidden terms.
+- A candidate must pass critical checks, exceed the active model's score by the configured margin, and receive explicit owner approval before promotion.
+- Rollback to a previously validated version also requires owner approval.
+
+The starter evaluator uses exact-term regression checks only. It is not a semantic benchmark. A serious self-improvement system must later add task-specific held-out datasets, human review, adversarial tests, calibration, reproducibility, and performance/resource measurements. A model cannot approve its own promotion.
+
 ## Self-improvement safety
 
 The AI may propose changes to its prompts, skills, training data, model weights, architecture, or code. Every candidate version must be evaluated against a fixed regression suite and held-out tests. Preserve the previous known-good version and support rollback. It must not rewrite its active runtime, remove its own permission checks, or deploy untested changes autonomously.
