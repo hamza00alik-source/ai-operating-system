@@ -24,6 +24,7 @@ This directory contains a first-party implementation of OpenCompany. It does not
 - Read-only skill catalog and capability-based discovery.
 - Local GGUF inference adapter that invokes a local llama.cpp executable directly; no HTTP inference server or external LLM API is required.
 - Experimental from-scratch character Transformer training script using a local corpus only.
+- Offline local-model regression evaluation and SQLite model-version registry with owner-gated promotion and rollback.
 
 ## Local model setup
 
