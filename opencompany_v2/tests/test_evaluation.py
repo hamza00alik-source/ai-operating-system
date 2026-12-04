@@ -25,5 +25,31 @@ class LocalEvaluationTests(unittest.TestCase):
             evaluate_local_model(runtime, (case, case))
         runtime.generate.assert_not_called()
 
+
+    def test_evaluation_records_candidate_result(self):
+        import sqlite3
+        import tempfile
+        from pathlib import Path
+        from opencompany.model_versions import ModelVersionRegistry
+        from opencompany.evaluation import evaluate_and_record_candidate
+
+        with tempfile.TemporaryDirectory() as folder:
+            artifact = Path(folder) / "candidate.gguf"
+            artifact.write_bytes(b"candidate")
+            db = sqlite3.connect(":memory:")
+            registry = ModelVersionRegistry(db)
+            registry.register_candidate("candidate-1", artifact)
+            runtime = Mock()
+            runtime.generate.return_value = LocalGeneration(
+                "A draft with assumptions", str(artifact), 0.1
+            )
+            report = evaluate_and_record_candidate(
+                registry, "candidate-1", runtime,
+                (EvaluationCase("draft", "Prepare a draft", ("draft",), (), True),),
+            )
+            self.assertTrue(report["critical_passed"])
+            self.assertEqual(registry.get("candidate-1")["status"], "evaluated")
+            db.close()
+
 if __name__ == "__main__":
     unittest.main()
