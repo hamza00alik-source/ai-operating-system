@@ -21,13 +21,21 @@ class LocalModelAgent:
         self.memory_scope = memory_scope
 
     def execute(self, *, task_id: str, title: str, description: str,
-                memory_query: str = "", max_tokens: int = 384) -> dict:
+                memory_query: str = "", approved_memory_context=None,
+                max_tokens: int = 384) -> dict:
         for label, value in (("task_id", task_id), ("title", title), ("description", description)):
             if not isinstance(value, str) or not value.strip():
                 raise ValueError(f"{label} must be non-empty text")
 
         memories = []
-        if self.brain is not None and memory_query:
+        if approved_memory_context is not None:
+            if not isinstance(approved_memory_context, list):
+                raise TypeError("approved_memory_context must be a list")
+            memories = [
+                item for item in approved_memory_context
+                if isinstance(item, dict) and item.get("approval") == "approved"
+            ][:5]
+        elif self.brain is not None and memory_query:
             memories = self.brain.recall(memory_query, scope=self.memory_scope, limit=5)
 
         memory_text = "\n".join(
@@ -96,6 +104,7 @@ def register_local_model_skill(registry, agent: LocalModelAgent, *,
             title=payload.get("title"),
             description=payload.get("description"),
             memory_query=payload.get("memory_query", ""),
+            approved_memory_context=payload.get("memory_context"),
             max_tokens=payload.get("max_tokens", 384),
         )
 
