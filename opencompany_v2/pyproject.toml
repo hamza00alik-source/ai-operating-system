@@ -13,10 +13,6 @@ dependencies = []
 dev = ["pytest>=8.0,<9.0"]
 training = ["torch>=2.2"]
 
-[project.scripts]
-opencompany = "opencompany.__main__:main"
-opencompany-train-small = "training.train_char_transformer:main"
-
 [tool.setuptools]
 package-dir = {"" = "src"}
 
